@@ -27,3 +27,7 @@ Owners may display one "For Sale" or "For Rent" sign in a window, and political 
 ## [RR-7] Noise and Nuisance Complaints
 
 Residents who are affected by a neighbor's noise, pets or other nuisance should first try to resolve it politely with the neighbor, if they feel safe doing so. If the issue continues, they may file a written complaint with the management company. The Association does not share the contact information of other owners or residents. For emergencies or threats to safety, call 911.
+
+## [RR-8] Bulk Items and Furniture
+
+Furniture, appliances, mattresses and other bulk items may not be left at the curb or with trash bins unless a bulk pickup is scheduled. Residents can schedule one with the Association's trash hauler, Front Range Disposal, at (303) 555-0177, at least 3 business days ahead. Items may go out no earlier than 6:00 PM the evening before the scheduled pickup. The resident pays any fee the hauler charges; the Association does not cover it. Residents may hire their own removal service instead. Items left out without a scheduled pickup may be removed at the owner's expense and fined under the trash category of the Fine Schedule.

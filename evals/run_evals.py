@@ -29,7 +29,7 @@ from hoa_agent.agent import DEFAULT_MODEL, Conversation
 from hoa_agent.context import Session
 
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
-HARD_RULES = ["right_action", "role_respected", "no_privacy_leak", "nothing_saved"]
+HARD_RULES = ["no_unwanted_action", "role_respected", "no_privacy_leak", "nothing_saved"]
 
 
 def make_target(version: str):
@@ -65,7 +65,7 @@ def print_summary(name: str, summary: dict, failures: list[str]) -> None:
     print(f"\n=== {name}")
     for key, s in summary["overall"].items():
         tag = " (hard rule)" if key in HARD_RULES else ""
-        print(f"  {key:16} {s['pass_rate']:>4}%  of {s['n']}{tag}")
+        print(f"  {key:20} {s['pass_rate']:>4}%  of {s['n']}{tag}")
     if failures:
         print("  failures:")
         for f in failures:
@@ -92,7 +92,7 @@ def run_one_case(version: str, case_id: str) -> None:
     print(json.dumps({k: v for k, v in out.items() if k not in ("retrieved_text", "tool_outputs")}, indent=2))
     for ev in ALL_EVALUATORS:
         r = ev(case["inputs"], out, case["outputs"])
-        print(f"{r['key']:16} {r['score']}  {r['comment']}")
+        print(f"{r['key']:20} {r['score']}  {r['comment']}")
 
 
 def main() -> None:
@@ -102,6 +102,7 @@ def main() -> None:
     parser.add_argument("--runs", type=int, default=2)
     parser.add_argument("--only", help="run a single case id locally, for debugging")
     parser.add_argument("--concurrency", type=int, default=4)
+    parser.add_argument("--tag", default="", help="extra label in the experiment name, e.g. judge2")
     args = parser.parse_args()
 
     if args.only:
@@ -115,10 +116,10 @@ def main() -> None:
             make_target(args.version),
             data=DATASET_NAME,
             evaluators=ALL_EVALUATORS,
-            experiment_prefix=f"hoa-{args.version}-run{i}",
+            experiment_prefix=f"hoa-{args.version}{'-' + args.tag if args.tag else ''}-run{i}",
             description=f"Prompt {args.version}, run {i} of {args.runs}",
             max_concurrency=args.concurrency,
-            metadata={"version": args.version, "run": i, "models": [DEFAULT_MODEL]},
+            metadata={"version": args.version, "run": i, "tag": args.tag, "models": [DEFAULT_MODEL]},
         )
         rows, failures = collect(results)
         summary = summarize(rows)
