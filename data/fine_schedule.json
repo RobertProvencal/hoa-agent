@@ -1,0 +1,13 @@
+{
+  "source": "FS-2",
+  "monthly_cap_per_violation": 1000,
+  "categories": {
+    "trash": {"label": "Trash bins left out", "first": 25, "second": 50, "continuing": "$10 per day"},
+    "parking": {"label": "Parking violation", "first": 50, "second": 100, "continuing": "Towing after 24-hour notice"},
+    "noise": {"label": "Noise or quiet hours", "first": 50, "second": 100, "continuing": "$25 per occurrence"},
+    "pet": {"label": "Pet violation (leash, waste, nuisance)", "first": 50, "second": 100, "continuing": "$25 per occurrence"},
+    "exterior_change": {"label": "Unapproved exterior change", "first": 100, "second": 200, "continuing": "$25 per day until corrected or approved"},
+    "short_term_rental": {"label": "Short-term rental (under 30 days)", "first": 500, "second": 1000, "continuing": "$500 per rental"},
+    "fire_safety": {"label": "Fire safety (grills, fire pits)", "first": 100, "second": 250, "continuing": "$100 per occurrence"}
+  }
+}

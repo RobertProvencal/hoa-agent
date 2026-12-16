@@ -1,0 +1,11 @@
+# secrets
+.env
+.envrc
+# python
+.venv/
+__pycache__/
+*.pyc
+# runtime data
+data/*.db
+data/*.db-journal
+.DS_Store
