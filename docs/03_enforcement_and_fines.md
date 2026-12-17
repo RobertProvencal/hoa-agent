@@ -12,7 +12,7 @@ Health and safety violations, such as an unattended lit grill or a charcoal gril
 
 | Category | First fine | Second fine (within 12 months) | Continuing violation |
 |---|---|---|---|
-| Trash bins left out | $25 | $50 | $10 per day |
+| Trash (bins left out, or bulk items left out without a scheduled pickup) | $25 | $50 | $10 per day |
 | Parking violation | $50 | $100 | Towing after 24-hour notice |
 | Noise or quiet hours | $50 | $100 | $25 per occurrence |
 | Pet violation (leash, waste, nuisance) | $50 | $100 | $25 per occurrence |
