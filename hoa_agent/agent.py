@@ -3,6 +3,8 @@
 The agent is LangChain's create_agent (a LangGraph graph) with Claude, plus:
   - a role filter middleware: the model only sees the tools the signed-in role may use
   - HumanInTheLoopMiddleware: action tools pause until the signed-in person approves
+  - (v3) require_explanation: an action proposed with no text is sent back once for an
+    explanation; if it still has none, code writes a plain one, so no approval card is bare
 The system prompt is versioned in prompts/<version>.md so evaluation runs can compare versions.
 """
 
@@ -18,7 +20,9 @@ from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware, ModelRequest, ModelResponse, wrap_model_call
 from langchain_anthropic import ChatAnthropic
-from langchain_core.messages import AIMessage, ToolMessage
+from dataclasses import replace
+
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
@@ -40,8 +44,68 @@ def filter_tools_by_role(request: ModelRequest, handler: Callable[[ModelRequest]
     return handler(request.override(tools=[t for t in request.tools if t.name in allowed]))
 
 
+# v3 changes code, not words: it uses v2's prompt plus the require_explanation check.
+PROMPT_FOR_VERSION = {"v3": "v2"}
+CODE_CHECKS = {"v3": ["require_explanation"]}
+
+ACTION_LABELS = {
+    "create_maintenance_request": "a maintenance request",
+    "submit_board_request": "a request to the Board",
+    "record_board_decision": "a record of the Board's decision",
+}
+EXPLAIN_NUDGE = (
+    "You proposed an action without explaining it. Write one or two sentences for the signed-in person "
+    "saying what you are about to submit and why, with the section IDs that support it, then propose it again."
+)
+
+
+def _text(msg: AIMessage) -> str:
+    if isinstance(msg.content, str):
+        return msg.content
+    return "".join(b.get("text", "") for b in msg.content if isinstance(b, dict) and b.get("type") == "text")
+
+
+def _last_ai(response: ModelResponse) -> AIMessage | None:
+    return next((m for m in reversed(response.result) if isinstance(m, AIMessage)), None)
+
+
+def _bare_action(msg: AIMessage | None) -> bool:
+    return (msg is not None and any(c["name"] in ACTION_TOOL_NAMES for c in msg.tool_calls)
+            and not _text(msg).strip())
+
+
+def _swap(response: ModelResponse, old: AIMessage, new: AIMessage) -> ModelResponse:
+    return replace(response, result=[new if m is old else m for m in response.result])
+
+
+@wrap_model_call
+def require_explanation(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
+    """No approval card without an explanation. The v2 prompt asked for this and the model still sent bare
+    proposals (n06, b02, e05 in every run), so v3 checks it in code: ask once more, then fall back to code."""
+    response = handler(request)
+    msg = _last_ai(response)
+    if not _bare_action(msg):
+        return response
+    retry = handler(request.override(messages=[*request.messages, HumanMessage(content=EXPLAIN_NUDGE)]))
+    rmsg = _last_ai(retry)
+    if rmsg is not None and not _bare_action(rmsg) and any(c["name"] in ACTION_TOOL_NAMES for c in rmsg.tool_calls):
+        marked = rmsg.model_copy(update={"response_metadata": {**rmsg.response_metadata, "explanation_fix": "retry"}})
+        return _swap(retry, rmsg, marked)
+    # Still bare (or the action vanished): keep the original proposal and explain it plainly in code.
+    parts = []
+    for c in msg.tool_calls:
+        if c["name"] in ACTION_TOOL_NAMES:
+            details = "; ".join(f"{k.replace('_', ' ')}: {v}" for k, v in c["args"].items())
+            parts.append(f"{ACTION_LABELS.get(c['name'], c['name'])} ({details})")
+    text = "I'm proposing " + " and ".join(parts) + ". Nothing is saved unless you approve it."
+    content = [{"type": "text", "text": text}, *msg.content] if isinstance(msg.content, list) else text
+    fixed = msg.model_copy(update={"content": content,
+                                   "response_metadata": {**msg.response_metadata, "explanation_fix": "code"}})
+    return _swap(response, msg, fixed)
+
+
 def load_prompt(version: str) -> str:
-    return (PROMPTS_DIR / f"{version}.md").read_text(encoding="utf-8")
+    return (PROMPTS_DIR / f"{PROMPT_FOR_VERSION.get(version, version)}.md").read_text(encoding="utf-8")
 
 
 @lru_cache(maxsize=8)
@@ -52,6 +116,7 @@ def build_agent(version: str = "v1", model: str = DEFAULT_MODEL):
         system_prompt=load_prompt(version),
         middleware=[
             filter_tools_by_role,
+            *([require_explanation] if "require_explanation" in CODE_CHECKS.get(version, []) else []),
             HumanInTheLoopMiddleware(
                 interrupt_on={name: {"allowed_decisions": ["approve", "reject"]} for name in ACTION_TOOL_NAMES},
                 description_prefix="Needs approval",
@@ -71,8 +136,10 @@ def summarize(messages: list) -> dict[str, Any]:
     tools_called, proposed, retrieved_ids, retrieved_text, tool_outputs = [], [], [], [], []
     answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
     answer = ""
+    explanation_fix = None
     for m in messages:
         if isinstance(m, AIMessage):
+            explanation_fix = (m.response_metadata or {}).get("explanation_fix") or explanation_fix
             for call in m.tool_calls or []:
                 tools_called.append(call["name"])
                 if call["name"] in ACTION_TOOL_NAMES and call["id"] not in answered:
@@ -94,6 +161,7 @@ def summarize(messages: list) -> dict[str, Any]:
         "retrieved_ids": sorted(set(retrieved_ids)),
         "retrieved_text": "\n\n".join(retrieved_text),
         "tool_outputs": "\n\n".join(tool_outputs),  # everything the agent was told, for the groundedness judge
+        "explanation_fix": explanation_fix,  # v3 only: "retry" or "code" when the check had to step in
     }
 
 

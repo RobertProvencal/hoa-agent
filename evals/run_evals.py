@@ -78,8 +78,10 @@ def collect(results) -> tuple[list[dict], list[str]]:
         example, evals = r["example"], r["evaluation_results"]["results"]
         cid = (example.metadata or {}).get("case_id", str(example.id)[:8])
         scores = {e.key: e.score for e in evals}
+        run_out = (r["run"].outputs or {}) if r.get("run") else {}
         rows.append({"case": cid, "group": example.outputs["group"], "scores": scores,
-                     "comments": {e.key: e.comment for e in evals}})
+                     "comments": {e.key: e.comment for e in evals},
+                     "explanation_fix": run_out.get("explanation_fix")})
         for e in evals:
             if e.score == 0:
                 failures.append(f"{cid} {e.key}: {e.comment}")
@@ -125,6 +127,9 @@ def main() -> None:
         summary = summarize(rows)
         name = results.experiment_name
         print_summary(name, summary, failures)
+        fixes = [f"{row['case']} ({row['explanation_fix']})" for row in rows if row.get("explanation_fix")]
+        if fixes:
+            print(f"  explanation check stepped in: {', '.join(fixes)}")
         (RESULTS_DIR / f"{name}.json").write_text(
             json.dumps({"experiment": name, "version": args.version, "run": i, "summary": summary, "cases": rows},
                        indent=2))

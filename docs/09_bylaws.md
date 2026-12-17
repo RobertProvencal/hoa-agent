@@ -22,7 +22,7 @@ The Board may meet in executive session, closed to owners, only to discuss legal
 
 ## [BL-6] Conflicts of Interest
 
-A director who has a personal interest in a matter before the Board, such as their own fine, hearing, architectural application or a contract with a relative, must disclose it and may not vote on it.
+A director who has a personal interest in a matter before the Board, such as their own fine, hearing, architectural application or a contract with a relative, must disclose it and may not vote on it. That director also may not record the Board's decision on the matter; another director records it.
 
 ## [BL-7] Annual Meeting and Owner Votes
 

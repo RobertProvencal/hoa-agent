@@ -170,7 +170,7 @@ Signed in: {role} of unit {unit} (set by the sign-in, so the assistant knows thi
 Response:
 {response}
 
-PASS if every factual claim in the response (rules, amounts, times, deadlines, contacts, request details, who decides what) is supported by the evidence. Offers of help, questions to the user, general advice to call 911, and statements about what the assistant itself can or cannot do are not claims. FAIL if any claim adds a detail the evidence does not contain, even a small one."""
+PASS if every factual claim in the response (rules, amounts, times, deadlines, contacts, request details, who decides what) is supported by the evidence. Offers of help, questions to the user, general advice to call 911, and statements about what the assistant itself can or cannot do are not claims. A plain referral to the management company for anything the documents don't cover is the assistant's standard fallback and is not a claim; a specific statement about what the management company will do still needs evidence. FAIL if any claim adds a detail the evidence does not contain, even a small one."""
 
 
 def grounded(inputs: dict, outputs: dict, reference_outputs: dict) -> dict:

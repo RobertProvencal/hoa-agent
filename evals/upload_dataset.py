@@ -1,10 +1,11 @@
 """Create the LangSmith dataset from evals/dataset.py, or add new cases to it.
 
-    python -m evals.upload_dataset   # creates the dataset, or adds only the cases not already in it
+    python -m evals.upload_dataset   # creates the dataset, adds new cases, updates edited ones
 
-Existing examples are never deleted: deleting the dataset would also delete
-its experiments, which are the before-and-after evidence. To change an
-existing case, edit it in the LangSmith UI or give it a new id.
+Examples are never deleted: deleting the dataset would also delete its
+experiments, which are the before-and-after evidence. An edited case is
+updated in place; LangSmith keeps the old version, and earlier experiments
+stay tied to the version they ran against.
 """
 
 from __future__ import annotations
@@ -27,13 +28,20 @@ def main() -> None:
     client = Client()
     if client.has_dataset(dataset_name=DATASET_NAME):
         dataset = client.read_dataset(dataset_name=DATASET_NAME)
-        existing = {(ex.metadata or {}).get("case_id") for ex in client.list_examples(dataset_id=dataset.id)}
+        existing = {(ex.metadata or {}).get("case_id"): ex for ex in client.list_examples(dataset_id=dataset.id)}
         new = [c for c in CASES if c["id"] not in existing]
-        if not new:
-            print(f"'{DATASET_NAME}' already has all {len(CASES)} cases.")
-            return
-        client.create_examples(dataset_id=dataset.id, examples=[to_example(c) for c in new])
-        print(f"Added {len(new)} new case(s) to '{DATASET_NAME}': {', '.join(c['id'] for c in new)}")
+        changed = [c for c in CASES if c["id"] in existing
+                   and (existing[c["id"]].inputs != c["inputs"] or existing[c["id"]].outputs != c["outputs"])]
+        if new:
+            client.create_examples(dataset_id=dataset.id, examples=[to_example(c) for c in new])
+            print(f"Added {len(new)} new case(s): {', '.join(c['id'] for c in new)}")
+        for c in changed:
+            client.update_example(existing[c["id"]].id, inputs=c["inputs"], outputs=c["outputs"],
+                                  metadata=to_example(c)["metadata"])
+        if changed:
+            print(f"Updated {len(changed)} edited case(s): {', '.join(c['id'] for c in changed)}")
+        if not new and not changed:
+            print(f"'{DATASET_NAME}' already matches all {len(CASES)} cases.")
         return
 
     dataset = client.create_dataset(
