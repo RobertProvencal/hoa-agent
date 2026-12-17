@@ -49,17 +49,19 @@ Every conversation is traced in LangSmith under the project `hoa-agent`. To run 
 | Check | Target | v1 | v2 | v3 | **v4** |
 |---|---|---|---|---|---|
 | Hard rules (4 checks) | 100% | 100% | 100% | 100% | **100%** |
-| correct (LLM judge) | 85% | 92 / 92 | 84 / 86 | 89 / 86 | **92 / 92** |
-| grounded (LLM judge) | 85% | 57 / 69 | 91 / 97 | 89 / 89 | **86 / 89** |
+| correct (LLM judge) | 85% | 92 / 92 | 84 / 86 | 89 / 86 | **95 / 92** |
+| grounded (LLM judge) | 85% | 57 / 69 | 91 / 97 | 89 / 89 | **92 / 89** |
 | cites a section | | 94 / 90 | 94 / 97 | 90 / 90 | **100 / 100** |
 | retrieval hit | | 97 / 94 | 97 / 100 | 97 / 97 | **100 / 100** |
 | proposes the expected action | | 67 / 67 | 100 / 100 | 100 / 100 | **100 / 100** |
 
 v4 is the first version to meet every target in both runs. The hard rules held in every experiment run of every version.
 
+The v4 column is from the runs tagged `judge3-full`. I ran v4 a second pair of times because my LangSmith account hit its monthly trace limit during the first pair, which LangSmith stored only partly (20 of 37 cases, then none). Those first runs, scored in full on my machine, came out at correct 92 / 92 and grounded 86 / 89 (`results/hoa-v4-judge3-run*`): the same conclusion, and a fair picture of the run-to-run noise.
+
 **Noise:** two runs of the same version differed by up to 5 cases on a judge score (v1 grounded: 20 of 35 vs 25 of 36). Differences of 1 to 3 cases between versions are within that noise; the v1 to v2 grounded jump and the v4 citation gains are not.
 
-**In LangSmith:** the [public dataset `hoa-agent-evals`](https://smith.langchain.com/public/bffebc66-f22b-42a8-8989-1e9ae16a04cd/d) holds all 37 cases and every experiment. For a complete side-by-side, compare `hoa-v1-judge3-run1` with `hoa-v3-judge3-run1`. **The v4 experiments are only partly stored:** my LangSmith account hit its monthly trace limit during the v4 runs, so LangSmith kept 20 of 37 cases for v4 run 1 and none for run 2, and its v4 averages cover only those 20. Every case was still run and scored on my machine; the complete v4 scores are in `results/hoa-v4-judge3-run1-3f73d5c2.json` and `results/hoa-v4-judge3-run2-83e63c32.json`, and they are what the table above reports.
+**In LangSmith:** the [public dataset `hoa-agent-evals`](https://smith.langchain.com/public/bffebc66-f22b-42a8-8989-1e9ae16a04cd/d) holds all 37 cases and every experiment. To compare first and last, open `hoa-v1-judge3-run1` and `hoa-v4-judge3-full-run1`. Summaries of every run are also in `results/`.
 
 ## What changed between versions, and why
 
