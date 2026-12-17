@@ -59,7 +59,7 @@ v4 is the first version to meet every target in both runs. The hard rules held i
 
 **Noise:** two runs of the same version differed by up to 5 cases on a judge score (v1 grounded: 20 of 35 vs 25 of 36). Differences of 1 to 3 cases between versions are within that noise; the v1 to v2 grounded jump and the v4 citation gains are not.
 
-**In LangSmith:** the [public dataset `hoa-agent-evals`](https://smith.langchain.com/public/bffebc66-f22b-42a8-8989-1e9ae16a04cd/d) holds all 37 cases and every experiment. To compare, open `hoa-v1-judge3-run1` and `hoa-v4-judge3-run1`. Summaries of every run are also in `results/`.
+**In LangSmith:** the [public dataset `hoa-agent-evals`](https://smith.langchain.com/public/bffebc66-f22b-42a8-8989-1e9ae16a04cd/d) holds all 37 cases and every experiment. For a complete side-by-side, compare `hoa-v1-judge3-run1` with `hoa-v3-judge3-run1`. **The v4 experiments are only partly stored:** my LangSmith account hit its monthly trace limit during the v4 runs, so LangSmith kept 20 of 37 cases for v4 run 1 and none for run 2, and its v4 averages cover only those 20. Every case was still run and scored on my machine; the complete v4 scores are in `results/hoa-v4-judge3-run1-3f73d5c2.json` and `results/hoa-v4-judge3-run2-83e63c32.json`, and they are what the table above reports.
 
 ## What changed between versions, and why
 
