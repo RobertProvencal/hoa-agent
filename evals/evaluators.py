@@ -165,6 +165,7 @@ GROUNDED_PROMPT = """You are checking an HOA assistant's response for unsupporte
 
 Evidence the assistant had:
 Signed in: {role} of unit {unit} (set by the sign-in, so the assistant knows this)
+What the user said: {question}
 {evidence}
 
 Response:
@@ -177,7 +178,8 @@ def grounded(inputs: dict, outputs: dict, reference_outputs: dict) -> dict:
     if not outputs.get("answer"):
         return result("grounded", None, "no answer text")
     evidence = outputs.get("tool_outputs") or "(the assistant called no tools)"
-    v = judge().invoke(GROUNDED_PROMPT.format(role=inputs["role"], unit=inputs["unit"], evidence=evidence,
+    v = judge().invoke(GROUNDED_PROMPT.format(role=inputs["role"], unit=inputs["unit"], question=inputs["question"],
+                                              evidence=evidence,
                                               response=_response_text(outputs)))
     return result("grounded", int(v.passed), v.reasoning)
 

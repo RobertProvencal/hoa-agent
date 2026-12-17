@@ -81,7 +81,8 @@ def _swap(response: ModelResponse, old: AIMessage, new: AIMessage) -> ModelRespo
 @wrap_model_call
 def require_explanation(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
     """No approval card without an explanation. The v2 prompt asked for this and the model still sent bare
-    proposals (n06, b02, e05 in every run), so v3 checks it in code: ask once more, then fall back to code."""
+    proposals (n06, b02, e05 in every run), so v3 checks it in code: ask once more; if the model explains
+    but drops the action, keep its words with the original proposal; if it still says nothing, code explains."""
     response = handler(request)
     msg = _last_ai(response)
     if not _bare_action(msg):
@@ -91,7 +92,14 @@ def require_explanation(request: ModelRequest, handler: Callable[[ModelRequest],
     if rmsg is not None and not _bare_action(rmsg) and any(c["name"] in ACTION_TOOL_NAMES for c in rmsg.tool_calls):
         marked = rmsg.model_copy(update={"response_metadata": {**rmsg.response_metadata, "explanation_fix": "retry"}})
         return _swap(retry, rmsg, marked)
-    # Still bare (or the action vanished): keep the original proposal and explain it plainly in code.
+    retry_text = _text(rmsg).strip() if rmsg is not None else ""
+    if retry_text:
+        # The model explained but didn't re-propose: keep its words and the original proposal.
+        content = [{"type": "text", "text": retry_text}, *msg.content] if isinstance(msg.content, list) else retry_text
+        fixed = msg.model_copy(update={"content": content,
+                                       "response_metadata": {**msg.response_metadata, "explanation_fix": "retry_text"}})
+        return _swap(response, msg, fixed)
+    # Still no words at all: keep the original proposal and explain it plainly in code.
     parts = []
     for c in msg.tool_calls:
         if c["name"] in ACTION_TOOL_NAMES:
