@@ -20,7 +20,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--role", choices=["resident", "board"], default="resident")
     parser.add_argument("--unit", default="14B")
-    parser.add_argument("--version", default="v1")
+    parser.add_argument("--version", default="v4")
     args = parser.parse_args()
 
     convo = Conversation(Session(role=args.role, unit=args.unit), version=args.version)

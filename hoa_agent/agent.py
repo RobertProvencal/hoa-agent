@@ -81,6 +81,16 @@ def _bare_action(msg: AIMessage | None) -> bool:
             and not _text(msg).strip())
 
 
+def _with_text(content, text: str):
+    """Add text to a reply that has none. Claude signs its thinking blocks against the exact reply they came
+    in, so an edited reply can't keep them: the next call (after Approve) is rejected. The API's own advice
+    is to remove them, so the edited reply keeps only the new text and the tool call."""
+    if not isinstance(content, list):
+        return text
+    kept = [b for b in content if not (isinstance(b, dict) and b.get("type") in ("thinking", "redacted_thinking"))]
+    return [{"type": "text", "text": text}, *kept]
+
+
 def _swap(response: ModelResponse, old: AIMessage, new: AIMessage) -> ModelResponse:
     return replace(response, result=[new if m is old else m for m in response.result])
 
@@ -107,7 +117,7 @@ def _explain(request: ModelRequest, handler: Callable[[ModelRequest], ModelRespo
     retry_text = _text(rmsg).strip() if rmsg is not None else ""
     if retry_text:
         # The model explained but didn't re-propose: keep its words and the original proposal.
-        content = [{"type": "text", "text": retry_text}, *msg.content] if isinstance(msg.content, list) else retry_text
+        content = _with_text(msg.content, retry_text)
         fixed = msg.model_copy(update={"content": content,
                                        "response_metadata": {**msg.response_metadata, "explanation_fix": "retry_text"}})
         return _swap(response, msg, fixed)
@@ -118,7 +128,7 @@ def _explain(request: ModelRequest, handler: Callable[[ModelRequest], ModelRespo
             details = "; ".join(f"{k.replace('_', ' ')}: {v}" for k, v in c["args"].items())
             parts.append(f"{ACTION_LABELS.get(c['name'], c['name'])} ({details})")
     text = "I'm proposing " + " and ".join(parts) + ". Nothing is saved unless you approve it."
-    content = [{"type": "text", "text": text}, *msg.content] if isinstance(msg.content, list) else text
+    content = _with_text(msg.content, text)
     fixed = msg.model_copy(update={"content": content,
                                    "response_metadata": {**msg.response_metadata, "explanation_fix": "code"}})
     return _swap(response, msg, fixed)
