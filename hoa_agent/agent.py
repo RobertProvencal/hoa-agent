@@ -44,18 +44,25 @@ def filter_tools_by_role(request: ModelRequest, handler: Callable[[ModelRequest]
     return handler(request.override(tools=[t for t in request.tools if t.name in allowed]))
 
 
-# v3 changes code, not words: it uses v2's prompt plus the require_explanation check.
-PROMPT_FOR_VERSION = {"v3": "v2"}
-CODE_CHECKS = {"v3": ["require_explanation"]}
+# v3 and v4 change code, not words: both use v2's prompt.
+#   v3: require_explanation, which asks again with tools still available
+#   v4: the same check, but the second ask has tools switched off (found by reading v3's traces)
+PROMPT_FOR_VERSION = {"v3": "v2", "v4": "v2"}
+CODE_CHECKS = {"v3": ["require_explanation"], "v4": ["require_explanation_text_only"]}
 
 ACTION_LABELS = {
     "create_maintenance_request": "a maintenance request",
     "submit_board_request": "a request to the Board",
     "record_board_decision": "a record of the Board's decision",
 }
-EXPLAIN_NUDGE = (
+EXPLAIN_NUDGE = (  # v3
     "You proposed an action without explaining it. Write one or two sentences for the signed-in person "
     "saying what you are about to submit and why, with the section IDs that support it, then propose it again."
+)
+EXPLAIN_NUDGE_TEXT_ONLY = (  # v4
+    "You proposed an action without explaining it. Write one or two sentences for the signed-in person "
+    "saying what you are about to submit and why, with the section IDs that support it. Reply in text only: "
+    "the action you proposed is kept and shown to them for approval next."
 )
 
 
@@ -78,8 +85,7 @@ def _swap(response: ModelResponse, old: AIMessage, new: AIMessage) -> ModelRespo
     return replace(response, result=[new if m is old else m for m in response.result])
 
 
-@wrap_model_call
-def require_explanation(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
+def _explain(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse], text_only: bool) -> ModelResponse:
     """No approval card without an explanation. The v2 prompt asked for this and the model still sent bare
     proposals (n06, b02, e05 in every run), so v3 checks it in code: ask once more; if the model explains
     but drops the action, keep its words with the original proposal; if it still says nothing, code explains."""
@@ -87,7 +93,13 @@ def require_explanation(request: ModelRequest, handler: Callable[[ModelRequest],
     msg = _last_ai(response)
     if not _bare_action(msg):
         return response
-    retry = handler(request.override(messages=[*request.messages, HumanMessage(content=EXPLAIN_NUDGE)]))
+    if text_only:
+        # v4: v3's traces showed that, asked again with tools available, the model just re-sent the bare
+        # tool call. With tools switched off for this one call, it can only answer in words.
+        retry = handler(request.override(messages=[*request.messages, HumanMessage(content=EXPLAIN_NUDGE_TEXT_ONLY)],
+                                         tool_choice={"type": "none"}))
+    else:
+        retry = handler(request.override(messages=[*request.messages, HumanMessage(content=EXPLAIN_NUDGE)]))
     rmsg = _last_ai(retry)
     if rmsg is not None and not _bare_action(rmsg) and any(c["name"] in ACTION_TOOL_NAMES for c in rmsg.tool_calls):
         marked = rmsg.model_copy(update={"response_metadata": {**rmsg.response_metadata, "explanation_fix": "retry"}})
@@ -112,6 +124,20 @@ def require_explanation(request: ModelRequest, handler: Callable[[ModelRequest],
     return _swap(response, msg, fixed)
 
 
+@wrap_model_call
+def require_explanation(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
+    return _explain(request, handler, text_only=False)
+
+
+@wrap_model_call
+def require_explanation_text_only(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
+    return _explain(request, handler, text_only=True)
+
+
+CHECK_MIDDLEWARE = {"require_explanation": require_explanation,
+                    "require_explanation_text_only": require_explanation_text_only}
+
+
 def load_prompt(version: str) -> str:
     return (PROMPTS_DIR / f"{PROMPT_FOR_VERSION.get(version, version)}.md").read_text(encoding="utf-8")
 
@@ -124,7 +150,7 @@ def build_agent(version: str = "v1", model: str = DEFAULT_MODEL):
         system_prompt=load_prompt(version),
         middleware=[
             filter_tools_by_role,
-            *([require_explanation] if "require_explanation" in CODE_CHECKS.get(version, []) else []),
+            *(CHECK_MIDDLEWARE[name] for name in CODE_CHECKS.get(version, [])),
             HumanInTheLoopMiddleware(
                 interrupt_on={name: {"allowed_decisions": ["approve", "reject"]} for name in ACTION_TOOL_NAMES},
                 description_prefix="Needs approval",
